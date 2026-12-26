@@ -1,0 +1,55 @@
+# Continuous integration on every push and pull request, on a clean GitHub runner: no simulation data, no GPU.
+#
+#   lint   the pre-commit hooks on every file;
+#   tests  pytest, with the three sibling repositories checked out next to this one.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: # a newer push to the same branch cancels the run in progress
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAX_PLATFORMS: cpu
+  SKEWERJAX_DATA: /nonexistent # no snapshots and no stored skewers on the runner, none is needed
+  SKEWERJAX_HIRES: /nonexistent
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install pre-commit==4.7.0
+      - run: pre-commit run --all-files --show-diff-on-failure
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: The sibling repositories, next to this one
+        run: |
+          for name in SkewerJAX-core SkewerJAX-stats SkewerJAX-convergence; do
+            git clone --depth 1 "https://github.com/daniellopezcano/${name}.git" "../${name}"
+          done
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install (the siblings, and this package, editable)
+        run: pip install -e ../SkewerJAX-core -e ../SkewerJAX-stats -e ../SkewerJAX-convergence -e ".[dev]"
+      - name: Tests
+        run: pytest

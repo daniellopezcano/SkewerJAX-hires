@@ -1,0 +1,44 @@
+# Python build and run artefacts
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# notebooks: checkpoints, executed copies, and the figures they save (the notebooks are committed with outputs cleared)
+.ipynb_checkpoints/
+*.nbconvert.ipynb
+notebooks/figures/
+
+# tools: caches and reports
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# environments
+.venv/
+venv/
+.env
+
+# caches written by JAX
+.jax_cache/
+jax_cache/
+*.xla_dump/
+
+# editors and OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# bookkeeping of Claude Code tasks: never versioned
+.claude_task/
+.claude_tmp/
+
+# notes for Claude Code: local
+CLAUDE.md

@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this repository or its data, please cite it together with the sources listed in NOTICE."
+title: "SkewerJAX-hires: P1D of Lyman-alpha, Si III and Si II at small scales in TNG50-2"
+type: software
+authors:
+  - family-names: "Lopez Cano"
+    given-names: "Daniel"
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/daniellopezcano/SkewerJAX-hires"

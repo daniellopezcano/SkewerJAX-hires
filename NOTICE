@@ -1,0 +1,15 @@
+SkewerJAX-hires contains results derived from third-party data and values taken from a third-party paper.
+
+1. IllustrisTNG, TNG50-2 (https://www.tng-project.org)
+
+   The skewers and every P1D of products/ are computed from snapshot 25 of TNG50-2, which is not part of this repository. Cite
+   Nelson et al. 2019, "The IllustrisTNG simulations: public data release" (arXiv:1812.05609); Pillepich et al. 2019 (arXiv:1902.05553)
+   and Nelson et al. 2019 (arXiv:1902.05554) for TNG50.
+
+2. The DESI DR1 mean flux and metal contamination
+
+   The mean flux of Lyman-alpha and the parameters of the contamination by Si III and Si II are those of the baseline fit of
+   Chaves-Montero et al., "Cosmological analysis of the DESI DR1 Lyman-alpha 1D power spectrum" (arXiv:2601.21432): the mean flux and Si III
+   through SkewerJAX-stats, Si II and the damping scales typed from the paper's table (skewerjax_hires/config.py). The measured P1D drawn in the
+   figures comes from SkewerJAX-stats. The values are those of the authors; cite their paper when using them. The mean fluxes of the metals
+   are derived here and are not results of that paper (docs/method.md).

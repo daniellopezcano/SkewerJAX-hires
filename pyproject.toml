@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skewerjax-hires"
+version = "0.1.0"
+description = "P1D of Lyman-alpha, Si III and Si II at small scales in TNG50-2 at z = 3, by autos, crosses and total, at the DESI DR1 mean fluxes."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "Daniel Lopez Cano" }]
+keywords = ["cosmology", "Lyman-alpha forest", "metals", "Si III", "simulations", "JAX"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Topic :: Scientific/Engineering :: Astronomy",
+  "Topic :: Scientific/Engineering :: Physics",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+]
+# skewerjax, skewerjax-stats, skewerjax-convergence: the sibling folders, editable and read-only (environment.yml)
+dependencies = ["skewerjax>=0.1.0", "skewerjax-stats>=0.1.0", "skewerjax-convergence>=0.2.0", "h5py>=3.15.1"]
+
+[project.optional-dependencies]
+notebooks = ["jupyter>=1.1.1", "ipykernel>=7.2.0", "ipympl>=0.10.0", "nbformat>=5.10.4", "nbconvert>=7.17.1"]
+dev = ["pytest>=8", "ruff>=0.17", "pre-commit>=4", "nbstripout>=0.8"]
+
+[tool.setuptools.packages.find]
+include = ["skewerjax_hires*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning:jax.*"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+extend-exclude = ["notebooks", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501", "E731", "E741", "E702", "B023", "B905", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/__init__.py" = ["F401"]
+"tests/**" = ["E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["skewerjax_hires"]
+known-third-party = ["skewerjax", "skewerjax_stats", "skewerjax_convergence"]
+
+[tool.ruff.format]
+quote-style = "double"

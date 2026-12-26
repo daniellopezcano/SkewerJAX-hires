@@ -1,0 +1,166 @@
+=== markdown title
+# P1D of Lyα, Si III and Si II at small scales, in TNG50-2 at z = 3
+
+What does metal contamination look like between $k = 4$ and $8$ cMpc$^{-1}$, where DESI DR1 stops and high-resolution spectra go on? This notebook takes
+the skewers of TNG50-2 (snapshot 25, $z = 3.008$), rescales $\tau$ so that every line has the mean flux expected at that redshift, shows a few skewers, and
+measures the P1D of every line, every cross and the total.
+
+| | |
+|---|---|
+| lines | $\mathrm{Ly}\alpha$, Si III 1206.5, Si II 1193.3, Si II 1190.4 |
+| skewers | $1024^2$ along each of $x$, $y$, $z$, 0.050 cMpc apart, computed by `scripts/run_skewers.py` |
+| pixels | 2 km/s (P1D converged to 0.1 % or better up to $k = 0.18$ s/km, `docs/conventions.md`) |
+| box | $L = 51.67$ cMpc, period 3961.5 km/s, so the modes are $k_m = m\times 1.586\times10^{-3}$ s/km = $m \times 0.1216$ cMpc$^{-1}$ |
+| units | $k$ in s/km (cMpc$^{-1}$ on the upper axis: $u = aH = 76.67$ km/s per cMpc); P1D in km/s |
+
+**One axis for all lines.** Every line is on the velocity axis of $\mathrm{Ly}\alpha$: gas absorbing in $\mathrm{Ly}\alpha$ at $v$ absorbs in line $j$ at $v - \Delta v_j$, wrapped into the period.
+
+- **Part A: the mean flux.** The factor that multiplies $\tau$ of each line.
+- **Part B: some skewers,** $\tau$ and transmission.
+- **Part C: P1D,** the total, the autos and the crosses.
+- **Part D: for a fit:** the crosses on the same gas, and how much depends on the mean flux of the metals.
+=== code configuration
+import os
+from pathlib import Path
+
+N_SK = int(os.environ.get("SKEWERJAX_HIRES_N_SK", 1024))   # skewers per side; 64, 128, ... for a quick look (nested: the same store)
+AXES = (1, 2, 3)                # the lines of sight averaged
+TREATMENT = "dr1"               # the mean flux of Parts B and C: a key of measurements.TREATMENTS
+K_MAX = 0.115                   # the right end of the k axes [s/km]: 8.8 cMpc^-1
+SAVE_FIGURES = True
+FIGURES_DIR = Path("figures")   # relative to notebooks/
+THEME = "paper"                 # "paper": white; "dark": black, for slides
+RECOMPUTE = False               # True: measure again and overwrite the cache
+
+import matplotlib.pyplot as plt
+import numpy as np
+from skewerjax.utils.plotting import use_style
+from skewerjax_stats.reference_data import P1D_DESI_DR1, nearest_reference
+from skewerjax_hires import measurements as ms
+from skewerjax_hires import plotting as mp
+from skewerjax_hires.config import LINE_IDS, dr1_cross, mean_flux_targets
+from skewerjax_hires.runs import open_datasets
+
+use_style(THEME)
+
+
+def show(fig, name):
+    """Save the figure as FIGURES_DIR/<name>.png (SAVE_FIGURES), then show it."""
+    if SAVE_FIGURES:
+        mp.save_figure(fig, FIGURES_DIR, name, dpi=150)
+    plt.show()
+
+
+DS = open_datasets(AXES, N_SK)
+for ds in DS:
+    print(f"axis {ds.axis}: {N_SK}^2 skewers, {ds.path}")
+=== markdown mean_flux_text
+## Part A: the mean flux
+
+$\tau_j \to A_j\,\tau_j$, one factor per line for every skewer, with $\langle e^{-A_j\tau_j}\rangle = \bar F_j$.
+
+**Only the mean flux of $\mathrm{Ly}\alpha$ is measured** (DESI DR1, $\bar F = 0.683$ at $z = 3$). Those of the metals are *derived* from the contamination that Chaves-Montero et
+al. (arXiv:2601.21432) fit to DR1: their model is $\delta_F = \delta(v) + \sum_x A_x\,\delta(v + \Delta v_x)$, $A_x = f_x/(1-\bar F)$; if a metal is an optically thin
+copy of $\mathrm{Ly}\alpha$, $\tau_x = A_x\tau_\alpha$, its mean flux is $\bar F_x = \bar F^{A_x}$. Si III is SkewerJAX-stats' value; Si II follows the same recipe with the paper's $f$ and doublet ratio.
+
+The factors of the metals are large (hundreds to ten thousands): the simulation has far less Si III and Si II absorption than this recipe asks for. Part D asks what follows from that.
+=== code mean_flux
+ST = ms.statistics(DS, N_SK, recompute=RECOMPUTE)
+META, T = ST["meta"], ST["treatments"][TREATMENT]
+print(f"\nz = {META['z']:.4f}, {T['n_skewers']:,} skewers; treatment {TREATMENT!r}: {T['description']}\n")
+print(f"{'':<14}{'<F> simulated':>14}{'<F> target':>13}{'factor of tau':>15}{'<F> used':>12}{'Delta v [km/s]':>16}")
+for x in LINE_IDS:
+    print(f"{mp.NAMES[x]:<14}{META['mean_flux_sim'][x]:>14.5f}{META['targets'][x]:>13.5f}{T['scale'][x]:>15.5g}{T['mean_flux'][x]:>12.5f}{META['delta_v'][x]:>16.2f}")
+print(f"{'total':<14}{'':>42}{T['mean_flux']['total']:>12.5f}\n1 + C = {T['one_plus_C']:.5f}; skewers with a DLA: {100 * META['dla_fraction']:.2f} %")
+=== markdown skewers_text
+## Part B: some skewers
+
+$\tau$ after the rescaling, and the transmission $e^{-\tau}$ of each line and of their product, the total. The skewers are picked by rule (`measurements.example_skewers`):
+
+- **typical:** the median $\mathrm{Ly}\alpha$ transmission, weak metals;
+- **strong metals:** the metals absorb more than in 95 % of the skewers;
+- **blacked out:** the strongest metals without a DLA. The factor has made one absorber so thick that its damping wings cover the whole box: an artefact;
+- **DLA:** $N_{\rm HI} > 10^{20.3}$ cm$^{-2}$.
+=== code skewers
+EXAMPLES = ms.example_skewers(DS[1 if len(DS) > 1 else 0], T["scale"])
+for s in EXAMPLES:
+    fig, axs = mp.plot_tau_flux(s, T["scale"], META, title=f"A skewer: {s['kind']}")
+    show(fig, "skewer_" + s["kind"].replace(" ", "_"))
+=== markdown same_gas_text
+**The same gas in every line:** 400 km/s around the strongest Si II absorption, each line moved by its $\Delta v_j$ onto the velocity of the gas. $\mathrm{Ly}\alpha$ is broad (thermal and
+saturated); the metals come from narrow, dense gas and are saturated too. This is why their power falls off with $k$ much more slowly than that of $\mathrm{Ly}\alpha$.
+=== code same_gas
+fig, axs = mp.plot_same_gas(EXAMPLES, T["scale"], META, title="The same gas in every line")
+show(fig, "same_gas")
+=== markdown autos_text
+## Part C: P1D
+
+$P_{ab}(k) = \frac{\delta v}{N_{\rm pix}}\langle{\rm FFT}(\delta_a)\,{\rm FFT}(\delta_b)^*\rangle$, $\delta = e^{-\tau}/\langle e^{-\tau}\rangle - 1$. The total is $\prod_j e^{-\tau_j}$. Every curve is a **term of the total**: the autos and the
+crosses (with the factor 2 of a pair) add up to **order 2**; what is left are products of lines.
+
+**The total and the autos.** The band is the total, the dashed line order 2, the squares DESI DR1 (a different thing: their P1D keeps the metals and removes the noise and the
+resolution). Below, order 2 and the $\mathrm{Ly}\alpha$ auto against the total (grey: $\pm5\,\%$), and how much weaker each metal is than $\mathrm{Ly}\alpha$. The two vertical lines are
+$k = 4$ and $8$ cMpc$^{-1}$; the shaded edges of the curves are jackknife errors.
+=== code autos
+fig, axs = mp.plot_p1d_autos(ST, TREATMENT, x_max=K_MAX, reference=nearest_reference(P1D_DESI_DR1, META["z"]), title="TNG50-2, z = 3: total and autos")
+show(fig, "P1D_autos")
+K = ST["k"]
+print("fractions of the total [%], averaged over 7 modes\n" + f"{'k [1/cMpc]':<12}" + "".join(f"{mp.quantity_name(q):>18}" for q in ("Lya|Lya", "SiIII|SiIII", "SiII|SiII", *mp.CROSSES[:3])))
+for kc in (0.5, 1, 2, 4, 6, 8):
+    i = np.argsort(np.abs(K * META["u"] - kc))[:7]
+    print(f"{kc:<12g}" + "".join(f"{100 * T['p1d'][q][i].mean() / T['p1d']['total'][i].mean():>18.2f}" for q in ("Lya|Lya", "SiIII|SiIII", "SiII|SiII", *mp.CROSSES[:3])))
+=== markdown crosses_text
+**The crosses,** as they enter the total: above 0 they add power, below 0 they remove it. Si II is the sum of 1193 and 1190; the cross of these two (last panel) is part of the auto of Si II.
+
+**Read the dots, not the lines.** The offsets of Si II from $\mathrm{Ly}\alpha$ (5571 and 6294 km/s) are longer than the box, so the box samples their oscillation, $\cos(k\Delta v)$, less than once per
+period. At the native modes the values are exactly those of the true separation; in between, the curve is not known. A model has to be evaluated at these $k$.
+=== code crosses
+fig, axs = mp.plot_p1d_crosses(ST, TREATMENT, x_max=K_MAX, title="TNG50-2, z = 3: crosses")
+show(fig, "P1D_crosses")
+=== markdown unshifted_text
+## Part D: for a fit
+
+**The crosses on the same gas.** Taking out the separation, $P_{ab}(k) = G_{ab}(k)\,e^{ik(\Delta v_a - \Delta v_b)}$, leaves a smooth $G_{ab}$: it enters the total as $2G_{ab}\cos[k(\Delta v_a - \Delta v_b)]$, at any $k$.
+Above, $G$ of $\mathrm{Ly}\alpha$ with each metal over the $\mathrm{Ly}\alpha$ auto, with DR1's best fit, $A\,D(k)$, short-dashed over the $k$ they fitted, and the autos of the metals dotted. In a model where a metal
+is a scaled copy of $\mathrm{Ly}\alpha$, the cross would be constant and the auto its square. Below, the correlation coefficient $G_{ab}/\sqrt{P_{aa}P_{bb}}$.
+=== code unshifted
+fig, axs = mp.plot_unshifted(ST, TREATMENT, x_max=K_MAX, title="TNG50-2, z = 3: the same gas")
+show(fig, "P1D_unshifted")
+=== markdown treatments_text
+**How much depends on the mean flux of the metals.** Six choices:
+
+- **DR1 mean flux** (Parts A to C): each line at its own target;
+- **one factor for Si II:** 1190 takes the factor of 1193, as the doublet of one ion must;
+- **no DLAs:** without the skewers with a DLA, the factors solved again;
+- **no blacked-out skewers:** without those that a metal line absorbs from end to end;
+- **DR1 cross amplitude:** the metals scaled until their crosses with $\mathrm{Ly}\alpha$ have the amplitude of DR1's best fit at $k < 0.02$ s/km (both lines of Si II with one factor);
+- **metals as simulated:** only $\mathrm{Ly}\alpha$ is rescaled.
+
+**Compare the second panel with DR1's fit.** The recipe that gives the mean flux assumes a thin copy of $\mathrm{Ly}\alpha$. The metals of the simulation are rare and saturated, so at the same mean flux
+they correlate with $\mathrm{Ly}\alpha$ several times more than DR1 finds. The crosses are what DR1 measures and the mean flux is what we infer from them, so where the two disagree
+**"DR1 cross amplitude" is the better guide to the size of the contamination in real data.** The first table compares the crosses; the second gives the mean fluxes, and the total over the $\mathrm{Ly}\alpha$ auto between 4 and 8 cMpc$^{-1}$.
+=== code treatments
+fig, axs = mp.plot_treatments(ST, x_max=K_MAX, title="TNG50-2, z = 3: the mean flux of the metals")
+show(fig, "P1D_treatments")
+use = (K > 0.0015) & (K < 0.02)
+print(f"mean of G / P(Lya auto) over {K[use][0]:.4f} < k < {K[use][-1]:.4f} s/km\n{'':<26}{'Si III':>9}{'Si II 1193':>12}")
+print(f"{'DR1 best fit':<26}" + "".join(f"{dr1_cross(META['z'], K[use])[x].mean():>{w}.4f}" for x, w in (("SiIII-1206", 9), ("SiII-1193", 12))))
+for name in mp.TREATMENT_COLOURS:
+    t = ST["treatments"][name]
+    r = [(t["unshifted"][f"HI-LyA|{x}"][use] / t["p1d"]["Lya|Lya"][use]).mean() for x in ("SiIII-1206", "SiII-1193")]
+    print(f"{t['label']:<26}{r[0]:>9.4f}{r[1]:>12.4f}")
+hi = (K * META["u"] >= 4) & (K * META["u"] <= 8)
+print(f"\n{'':<26}{'<F> Si III':>12}{'<F> 1193':>12}{'<F> 1190':>12}{'total / Lyα, 4-8 cMpc^-1':>28}{'at 8':>8}")
+for name in mp.TREATMENT_COLOURS:
+    t = ST["treatments"][name]
+    r, f = t["p1d"]["total"] / t["p1d"]["Lya|Lya"], t["mean_flux"]
+    at8 = r[np.argsort(np.abs(K * META["u"] - 8))[:7]].mean()
+    print(f"{t['label']:<26}{f['SiIII-1206']:>12.5f}{f['SiII-1193']:>12.5f}{f['SiII-1190']:>12.5f}{r[hi].mean():>28.3f}{at8:>8.3f}")
+=== markdown totals_text
+**The total of the three main choices against DESI DR1.** On the left, the measured P1D oscillates by a few per cent; with the metals at the derived mean flux the simulated one oscillates several times more. On the right, what each
+choice adds to $\mathrm{Ly}\alpha$ on small scales. (The level of the curves is that of one box at one cosmology: compare the oscillations.)
+=== code totals
+fig, axs = mp.plot_totals(ST, nearest_reference(P1D_DESI_DR1, META["z"]), x_max=K_MAX, title="TNG50-2, z = 3: which metals does DR1 see?")
+show(fig, "P1D_totals")
+=== markdown end
+**The numbers** are in `products/` (text and `.npz`; `products/README.md` says what each column is), written by `python scripts/run_skewers.py stats`. `docs/method.md` explains every choice made here.

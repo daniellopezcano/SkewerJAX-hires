@@ -1,0 +1,6 @@
+/_logs/
+.lock
+.tmp_*
+/_statistics/p1d_n64_*
+/TNG50-2/snap_025/axis_2/252e304882/
+/TNG50-2/snap_025/axis_2/2f504ee74d/
