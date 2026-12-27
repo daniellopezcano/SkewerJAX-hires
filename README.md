@@ -79,7 +79,7 @@ cd notebooks && jupyter lab                        # 01_p1d_TNG50-2.ipynb, kerne
 ```
 
 `SKEWERJAX_HIRES_N_SK=64` in the environment uses 64² skewers per axis instead of 1024², for a quick look. With the statistics copied with the data, it runs in under a minute; without them it measures them first (23 minutes).
-To compute the skewers again: [`docs/data.md`](docs/data.md).
+If the skewers belong to another user, permission to read them is enough: [`docs/data.md`](docs/data.md#use-a-copy-that-belongs-to-another-user), which also says how to compute them again.
 
 | variable | default | what |
 |---|---|---|

@@ -188,7 +188,8 @@ def _merge(acc, new):
 
 
 def statistics(datasets, n: int, *, cache=STATS_DIR, recompute=False, workers=None, targets=None, log=print) -> dict:
-    """The mean flux and P1D of the n x n lattices of ``datasets`` (one per axis) in every treatment, read from ``cache`` or computed there.
+    """The mean flux and P1D of the n x n lattices of ``datasets`` (one per axis) in every treatment, read from ``cache`` or computed and
+    saved there (not saved, with a message, where this user cannot write).
 
     Returns dict(k (N_MODES,) [s/km], treatments {name: ``_terms``}, meta: dv, period [km/s], u [km/s per cMpc], L [cMpc], z, n, axes,
     n_skewers, delta_v {line: km/s}, targets {line: F_bar}, contamination {metal: A of DR1}, mean_flux_sim {line: as computed}, dla_fraction)."""
@@ -258,11 +259,14 @@ def statistics(datasets, n: int, *, cache=STATS_DIR, recompute=False, workers=No
     )  # fmt: skip
     raw = dict(count=count, T=T, S=S)
     if path is not None:
-        path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(f".tmp_{os.getpid()}_{path.name}")
-        np.savez_compressed(tmp, meta=json.dumps(meta), **raw)
-        os.replace(tmp, path)
-        log(f"written: {path}")
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            np.savez_compressed(tmp, meta=json.dumps(meta), **raw)
+            os.replace(tmp, path)
+            log(f"written: {path}")
+        except PermissionError:  # the data of another user: the result stands, only the next call computes it again
+            log(f"not saved, no permission to write in {path.parent}: cache=<a folder of yours> keeps it")
     return _finish(raw, meta)
 
 

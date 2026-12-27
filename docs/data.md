@@ -56,6 +56,26 @@ rsync -avhP --chmod=D755,F644 --exclude-from=scripts/rsync_exclude.txt  "$SKEWER
 
 `scripts/rsync_exclude.txt` leaves out the logs, the lock files and the two small pixel tests. Then, where it was copied: `export SKEWERJAX_HIRES=/path/to/SKEWERS_hires`.
 
+## Use a copy that belongs to another user
+
+Permission to read it is enough, and no file of the repository has to change. In your own clone:
+
+```bash
+export SKEWERJAX_HIRES=/path/to/SKEWERS_hires      # in ~/.bashrc, to keep it
+bash scripts/install.sh
+conda activate sjx-hires
+python -c "from skewerjax_hires.runs import open_datasets; print([d.axis for d in open_datasets()])"      # [1, 2, 3], or what is missing
+```
+
+A JupyterHub does not read `~/.bashrc`. Write the path into the kernel instead, once:
+
+```bash
+python -m ipykernel install --user --name sjx-hires --display-name sjx-hires --env SKEWERJAX_HIRES /path/to/SKEWERS_hires
+```
+
+The notebook reads the 1024² statistics from the copy. Any others (64², other mean fluxes) are computed and not saved, as the folder is not yours; to keep them,
+`measurements.statistics(datasets, n, cache="/a/folder/of/yours")`.
+
 ## Compute it again
 
 Needs snapshot 25 of TNG50-2 (350 GB, https://www.tng-project.org/data) in `$SKEWERJAX_DATA/TNG50-2/snapdir_025/` and an NVIDIA GPU. On an RTX 3060: 32 minutes per axis, then 23 minutes for the P1D (CPU).

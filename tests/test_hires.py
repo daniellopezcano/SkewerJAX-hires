@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -100,6 +101,20 @@ def test_the_cache(datasets, tmp_path):
     b = ms.statistics(datasets[:1], N, cache=tmp_path, workers=1, log=said.append)
     assert said[0].startswith("read") and len(list(tmp_path.glob("*.npz"))) == 1
     np.testing.assert_array_equal(a["treatments"]["dr1"]["err"]["total"], b["treatments"]["dr1"]["err"]["total"])
+
+
+def test_a_cache_of_another_user(datasets, stats, tmp_path):
+    """Data that can be read but not written: the statistics come out all the same, and nothing is left behind."""
+    if os.geteuid() == 0:
+        pytest.skip("root writes everywhere")
+    said = []
+    tmp_path.chmod(0o555)
+    try:
+        out = ms.statistics(datasets, N, cache=tmp_path, workers=1, log=said.append)
+    finally:
+        tmp_path.chmod(0o755)
+    assert said[-1].startswith("not saved") and not list(tmp_path.iterdir())
+    np.testing.assert_allclose(out["treatments"]["dr1"]["p1d"]["total"], stats["treatments"]["dr1"]["p1d"]["total"])
 
 
 def test_the_products(stats, tmp_path):
