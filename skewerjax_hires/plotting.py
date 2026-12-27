@@ -6,7 +6,8 @@ band, order 2 a thin dashed line, measurements from elsewhere grey symbols. The 
 (``measurements``). Every function returns (fig, axes) and leaves the global style alone.
 
 ``plot_tau_flux`` one skewer, tau and transmission; ``plot_same_gas`` the same gas in every line; ``plot_p1d_autos``, ``plot_p1d_crosses`` the
-P1D; ``plot_unshifted`` the crosses without the oscillation of the separation of the lines; ``plot_treatments`` the choices of the mean flux, ``plot_totals`` the main ones against DESI DR1."""
+P1D; ``plot_unshifted`` the crosses without the oscillation of the separation of the lines; ``plot_treatments`` the choices of the mean flux, ``plot_totals`` the main ones against DESI DR1;
+``plot_xi_box`` the correlation function in the box (that on the true separations of the lines: ``skewerjax_stats.plotting.plot_xi1d_line_lags``)."""
 
 from __future__ import annotations
 
@@ -479,3 +480,29 @@ def plot_totals(
     if title:
         fig.suptitle(title, x=0.01, ha="left", weight="bold", fontsize=FONT["title"])
     return fig, axs
+
+
+@_large
+def plot_xi_box(xi: dict, *, linthresh_frac: float = 0.02, title=None, figsize=(22, 10)):
+    """xi1D of the total on the separations of the box, 0 to half its period (``separations.xi1d``): wide grey band, its order 2 dashed. A
+    vertical line where the box shows each pair of lines, with its true separation beside the figure. Symmetric logarithmic axis, linear below
+    ``linthresh_frac`` of the largest cross. Returns (fig, ax)."""
+    P, ids = xi["period"], xi["line_ids"]
+    x, use = xi["lags"], (xi["lags"] >= 0)
+    fig, ax = plt.subplots(figsize=figsize, layout="constrained")
+    ax.plot(x[use], xi["total"][use], **quantity_style("total"))
+    ax.plot(x[use], (xi["total"] - xi["rest"])[use], **quantity_style("order 2"))
+    _note(ax, 1.02, 0.97, "in the box  (true) [km/s]", color=DIM, va="top")
+    pairs = sorted(xi["check"]["pairs"], key=lambda p: p["folded"])
+    for n, p in enumerate(pairs):
+        q = f"{ids[p['i']]}|{ids[p['j']]}"
+        colour, ls = CROSS_COLOURS[PAIR_STYLES[q][0]], PAIR_STYLES[q][1]
+        ax.axvline(p["folded"], color=colour, ls=ls, lw=0.8 * LINE["main"], zorder=2)
+        text = f"{quantity_name(q)}\n{p['folded']:.0f}  ({p['separation']:.0f})"
+        _note(ax, 1.02, 0.87 - 0.145 * n, text, color=colour, va="top", weight="bold")
+    top = linthresh_frac * np.max(xi["crosses"])
+    ax.axhline(0, color=DIM, lw=LINE["thin"], zorder=1)
+    ax.set_yscale("symlog", linthresh=top, linscale=0.6)
+    ax.set(xlim=(0, P / 2), xlabel=LABELS["lag"] + " in the box", ylabel=LABELS["xi"])
+    _title(ax, title)
+    return fig, ax

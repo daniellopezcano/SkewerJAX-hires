@@ -10,6 +10,7 @@ import pytest
 from conftest import N
 
 from skewerjax_hires import measurements as ms
+from skewerjax_hires import separations as sep
 from skewerjax_hires.config import LINE_IDS, contamination, dr1_cross, mean_flux_targets
 
 REPO = Path(__file__).resolve().parents[1]
@@ -148,9 +149,64 @@ def test_the_figures(datasets, stats):
         mp.plot_unshifted(stats, x_max=0.1),
         mp.plot_treatments(stats, x_max=0.1),
         mp.plot_totals(stats, dict(z=3.0, k=[0.01, 0.02], kP_pi=[0.06, 0.07], kP_pi_err=[0.001, 0.001]), x_max=0.1),
+        mp.plot_xi_box(sep.xi1d(stats)),
     ):
         fig.canvas.draw()
         plt.close(fig)
+
+
+def test_the_box_is_too_short_for_the_lines(stats):
+    from skewerjax_stats import LineSeparationWarning
+
+    with pytest.warns(LineSeparationWarning):
+        c = sep.box_check(stats["meta"])
+    assert {"folded", "mixed", "beyond", "overlap"} == set(c["flags"]) and len(c["pairs"]) == 6
+    first = c["pairs"][0]
+    assert first["separation"] == pytest.approx(2270.0, abs=0.1) and first["folded"] == pytest.approx(1691.6, abs=0.1)
+
+
+def test_xi1d_at_the_true_separations(datasets, stats):
+    """The peaks of the crosses of Lya within 2 pixels of the separations; the terms against the xi of the transmissions themselves, up to the
+    constant and the modes that are not stored; the errors."""
+    x, m, t = sep.xi1d(stats, "dr1"), stats["meta"], stats["treatments"]["dr1"]
+    for D, lags, cross in zip(x["separations"], x["pair_lags"], x["crosses"]):
+        assert abs(lags[np.argmax(cross)] - D) < 2 * m["dv"] + 10
+        assert lags[0] == pytest.approx(D - m["period"] / 2, abs=m["dv"])
+    tau = (
+        np.concatenate([d.load(N).tau for d in datasets], 1).astype(float)
+        * np.array([t["scale"][q] for q in LINE_IDS])[:, None, None]
+    )
+    F = np.exp(-tau)
+    d = F / F.mean((1, 2))[:, None, None] - 1
+    f = np.fft.rfft(d)
+    f[..., 0] = f[..., ms.N_MODES + 1 :] = 0
+    n, dv = d.shape[-1], m["dv"]
+    direct = np.fft.irfft((f[1].conj() * f[0]).mean(0), n=n) / n / t["one_plus_C"] ** 2  # <SiIII(v) Lya(v + r)>, r = 0 .. period
+    k = np.rint(x["pair_lags"][0] / dv).astype(int) % n
+    np.testing.assert_allclose(x["crosses"][0], direct[k], atol=2e-3 * np.abs(direct).max())
+    P2 = t["p1d"]["order 2"]
+    r0 = np.flatnonzero(x["lags"] == 0)[0]
+    np.testing.assert_allclose((x["total"] - x["rest"])[r0], 2 * P2.sum() / m["period"], rtol=1e-6)
+    assert (x["crosses_err"] > 0).all()
+    with pytest.raises(ValueError, match="moves the lines"):
+        sep.xi1d(stats, "dr1_apart")
+
+
+def test_xi3d_stored_and_read(datasets, stats, tmp_path):
+    said, m = [], stats["meta"]
+    assert sep.xi3d(datasets, stats, "dr1", N, cache=tmp_path, compute=False) is None
+    a = sep.xi3d(datasets, stats, "dr1", N, cache=tmp_path, log=said.append)
+    assert len(list(tmp_path.glob("xi3d_*.npz"))) == 2 and len(said) == 4
+    b = sep.xi3d(datasets, stats, "dr1", N, cache=tmp_path, compute=False)
+    assert a.keys() == b.keys() and a["terms"] == b["terms"]
+    np.testing.assert_array_equal(a["xi_map"], b["xi_map"])
+    assert sep.xi3d(datasets, stats, "dr1_cross", N, cache=tmp_path, compute=False) is None  # other mean fluxes, other files
+    k = a["terms"].index((0, 1))
+    los = a["xi_map"][k][:, 0]
+    assert abs(a["rpar"][np.nanargmax(los)] * a["kms_per_cMpc"] - 2270.0) < 2 * m["dv"] + 10
+    for t in (*sep.NO_LAGS, *sep.SELECTED):
+        with pytest.raises(ValueError, match="no xi3D"):
+            sep.xi3d(datasets, stats, t, N, cache=tmp_path)
 
 
 def test_the_notebook_is_its_source():

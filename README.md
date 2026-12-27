@@ -81,9 +81,13 @@ cd notebooks && jupyter lab                        # 01_p1d_TNG50-2.ipynb, kerne
 `SKEWERJAX_HIRES_N_SK=64` in the environment uses 64² skewers per axis instead of 1024², for a quick look. With the statistics copied with the data, it runs in under a minute; without them it measures them first (23 minutes).
 If the skewers belong to another user, permission to read them is enough: [`docs/data.md`](docs/data.md#use-a-copy-that-belongs-to-another-user), which also says how to compute them again.
 
+**Separations of lines.** The box is shorter than most separations between the lines, so the correlation function of the total shows them in the wrong place (Lyα–Si III at 1692 km/s instead of 2270); the notebook warns of it. `XI_LAGS = "true"` in its
+first cell shows every pair at its true separation: [`docs/conventions.md`](docs/conventions.md). The P1D is not affected.
+
 | variable | default | what |
 |---|---|---|
 | `SKEWERJAX_HIRES` | `/home/STORAGE/SKEWERS_hires` | the skewers and the cached statistics |
+| `SKEWERJAX_HIRES_XI_LAGS` | `folded` | `true`: the notebook shows ξ on the true separations of the lines |
 | `SKEWERJAX_DATA` | `/home/STORAGE` | the TNG snapshots, read only; needed only to compute skewers |
 
 ## Layout
@@ -91,19 +95,20 @@ If the skewers belong to another user, permission to read them is enough: [`docs
 ```
 products/                        the P1D for a fit, and what each column is
 notebooks/
-├── 01_p1d_TNG50-2.ipynb         the mean flux, some skewers, the P1D (committed without outputs)
+├── 01_p1d_TNG50-2.ipynb         the mean flux, some skewers, the P1D, ξ (committed without outputs)
 └── template/p1d.txt             its source
 docs/                            method, conventions, data; figures/
 skewerjax_hires/
 ├── config.py                    the simulation, the lines, the mean fluxes from DESI DR1
 ├── runs.py                      the stored skewers
 ├── measurements.py              the rescaling of τ in each version, P1D by terms, the errors
+├── separations.py               the correlation functions, each pair of lines at its true separation (opt-in)
 ├── products.py                  the files of products/
 ├── plotting.py                  the figures
 └── paths.py                     where the data are
 scripts/
 ├── install.sh                   the installation
-├── run_skewers.py               plan, run (GPU, resumable), stats
+├── run_skewers.py               plan, run (GPU, resumable), stats, xi3d (optional)
 ├── run_all.sh                   everything in order, resumable
 ├── make_notebook.py             the notebook from its source
 └── rsync_exclude.txt            what not to copy with the data

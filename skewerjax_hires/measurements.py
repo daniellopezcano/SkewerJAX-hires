@@ -259,15 +259,22 @@ def statistics(datasets, n: int, *, cache=STATS_DIR, recompute=False, workers=No
     )  # fmt: skip
     raw = dict(count=count, T=T, S=S)
     if path is not None:
-        tmp = path.with_name(f".tmp_{os.getpid()}_{path.name}")
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            np.savez_compressed(tmp, meta=json.dumps(meta), **raw)
-            os.replace(tmp, path)
-            log(f"written: {path}")
-        except PermissionError:  # the data of another user: the result stands, only the next call computes it again
-            log(f"not saved, no permission to write in {path.parent}: cache=<a folder of yours> keeps it")
+        save(path, log, meta=json.dumps(meta), **raw)
     return _finish(raw, meta)
+
+
+def save(path: Path, log=print, **arrays) -> bool:
+    """Write an .npz whole or not at all; where this user cannot write (the data of another), say so and go on. Returns whether it was written."""
+    tmp = path.with_name(f".tmp_{os.getpid()}_{path.name}")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(tmp, **arrays)
+        os.replace(tmp, path)
+    except PermissionError:  # the result stands, only the next call computes it again
+        log(f"not saved, no permission to write in {path.parent}: cache=<a folder of yours> keeps it")
+        return False
+    log(f"written: {path}")
+    return True
 
 
 def _load(path):
@@ -318,7 +325,8 @@ def _terms(count, T, S, meta, roll: float = 0.0) -> dict:
 
 
 def _finish(raw, meta) -> dict:
-    """The terms of every treatment, with their jackknife errors (``err``, ``unshifted_err``) and the terms of every axis (``axis``)."""
+    """The terms of every treatment, with their jackknife errors (``err``, ``unshifted_err``), the terms without each patch (``leave_one_out``, a
+    list) and those of every axis (``axis``)."""
     out = {}
     nb = BLOCKS**2
     for i, name in enumerate(meta["scales"]):
@@ -331,6 +339,7 @@ def _finish(raw, meta) -> dict:
             for q in t[part]:
                 x = np.array([s[part][q] for s in leave])
                 t[err][q] = np.sqrt((c.size - 1) * np.mean((x - x.mean(0)) ** 2, 0))
+        t["leave_one_out"] = leave
         t["axis"] = {}
         for g, ax in enumerate(meta["axes"]):
             s = slice(g * nb, (g + 1) * nb)

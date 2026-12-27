@@ -6,6 +6,7 @@ The skewers are too large for git. They live in one folder, `$SKEWERJAX_HIRES` (
 SKEWERS_hires/
 ├── README.md
 ├── _statistics/p1d_n1024_*.npz            # the measured P1D of the notebook (with it, the notebook runs in seconds)
+├── _statistics/xi3d_n256_axis*_*.npz      # optional: the 3D correlation functions of its Part E
 └── TNG50-2/snap_025/axis_{1,2,3}/2bcb0e9b4e/
     ├── config.json                        # everything about the run: box, redshift, lines, pixels, options, versions
     ├── runs/                              # one record per run
